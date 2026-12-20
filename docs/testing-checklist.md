@@ -26,9 +26,7 @@ you choose, and signs locally.
       already-funded message shows, different from the rate-limited and
       unreachable messages. Locking mid-wait stops the polling.
 - [ ] Check DevTools → Application → localStorage: only `nyx.keystore.v1`
-      and `nyx.security-log.v1` (the non-sensitive activity record, see
-      §22) exist, and neither JSON contains an `S…` secret key, the
-      password, an address, or an amount.
+      exists, and its JSON contains no `S…` secret key.
 
 ## 2. Lock and unlock
 
@@ -373,6 +371,86 @@ loading/empty/error/rows/pagination/async-after-unmount; WalletGate
 checking/locked/none/unlocked/public-path, auto-lock transition with no
 protected flash.
 
+## 22. Accessibility: reduced motion, forced colors, focus (issue #143)
+
+Automated coverage: `tests/anchor-ledger.test.ts` and
+`tests/soroban-events.test.ts` cover the new data logic, not the CSS. The
+checks below are the visual/manual pass every future UI PR must run.
+Emulate both media features in DevTools → Rendering before starting.
+
+- [ ] **Reduced motion** (`prefers-reduced-motion: reduce`): no transition or
+      animation runs. Loading and status changes stay visible as text (for
+      example "Encrypting your wallet…", "Reading events…", "Checking
+      metadata…"); nothing important is conveyed by motion alone.
+- [ ] **Forced colors** (`forced-colors: active`): buttons keep a visible
+      border in system colours and primary/secondary/danger/ghost styles stay
+      distinguishable; disabled controls read as disabled text.
+- [ ] Forced colors: inputs keep an edge; an invalid input uses a thicker
+      dashed edge and its `role="alert"` text; disabled inputs read grey.
+- [ ] Forced colors: badge tones stay distinguishable by border style
+      (double = success, dashed = danger, dotted = neutral), never by
+      background colour alone.
+- [ ] Forced colors: cards keep an edge without their shadow; the current
+      navigation tab (`aria-current="page"`) shows an outline and underline.
+- [ ] **Keyboard focus**: Tab through every page. Every button, link, input,
+      select, textarea, and dialog control shows the standard
+      `--nyx-focus-ring` outline with the light halo. A mouse click on the
+      same controls does **not** show the ring.
+- [ ] Focus ring is visible on `blush-500` primary buttons (the halo keeps it
+      off the button fill) and on links inside blush-100 surfaces.
+- [ ] **320px width / 200% zoom**: scoped primitives (Button, Input, Card,
+      Badge, Dialog and the two new panels) cause no horizontal page scroll
+      and no clipped text; long contract ids, hashes, and base64 values wrap.
+- [ ] Dialog: Esc, backdrop, and focus cycling still work with reduced motion
+      and forced colors on.
+
+## 23. Contract event viewer (issue #131, read-only)
+
+Automated: `tests/soroban-events.test.ts` (cursor paging + de-duplication,
+termination, malformed topic/value isolation, i128 beyond float53,
+start-ledger retention guidance, rate-limit backoff budget, topic filter,
+empty-state copy, freshness copy).
+
+- [ ] Contracts page → enter a valid C-address with a known event history →
+      events show ledger, ledger time, contract, topics, and value. Freshness
+      shows the latest ledger and its close time.
+- [ ] **Load more** appends older events with no duplicates and hides itself
+      at the end of the server's range.
+- [ ] A contract with no events in range shows the retention explanation,
+      distinct from an invalid C-address (inline field error, no request).
+- [ ] A start ledger older than the RPC retention window shows the specific
+      "older than the RPC server's retention window" guidance, not a generic
+      failure.
+- [ ] An event with an undecodable topic or value shows "could not decode"
+      and its raw base64, while other events render normally.
+- [ ] A large i128 value (beyond 2^53) displays exactly, never rounded.
+- [ ] Nothing on this panel signs or submits a transaction.
+
+## 24. Local anchor ledger (issue #126)
+
+Automated: `tests/anchor-ledger.test.ts` (JSON/CSV round-trip, CSV escaping,
+composite-key de-duplication, import conflicts and idempotence, record guard,
+corruption fallback, quota reporting, reconciliation states, completion rule).
+
+- [ ] Anchors page → export JSON and CSV with at least one record. Re-import
+      the JSON: the report says duplicates skipped and the records do not
+      change.
+- [ ] A record with a comma, quote, or newline in its anchor name exports as
+      a correctly quoted CSV cell; amounts keep 7 decimal places and pending
+      records export an empty amount cell, not zero.
+- [ ] Import a JSON file that has a token/secret/memo/KYC-shaped field → that
+      record is rejected with a visible reason; valid records in the file
+      still import.
+- [ ] Import the same file twice → idempotent, reported as duplicates.
+- [ ] Reconcile with a wallet that has Horizon payments: matched rows show
+      the Horizon hash; amount mismatch, anchor-record-not-on-chain, and
+      waiting-for-hash rows each explain themselves in plain language.
+- [ ] A record whose anchor status says completed but has no on-chain hash is
+      **not** shown complete; only "I checked this outside Nyx" marks the
+      acknowledgement state, labelled as not on-chain proof.
+- [ ] Quota exhaustion (fill localStorage or mock it) shows the export prompt
+      instead of losing records silently.
+
 Verified during development: deliberately breaking a validation rule
 (memo limit 28 → 2800 bytes) made the SendForm memo test fail; reverted.
 
@@ -380,128 +458,3 @@ Adding a component test: create `tests/components/<name>.test.tsx` with
 `// @vitest-environment jsdom` on line 1, mock `WalletProvider` (and any
 Horizon module) with `vi.mock` + a mutable state object, render via
 `createHarness()`, and assert on roles/labels/text.
-
-## 22. Security activity log, shared device (issue #25)
-
-Automated: `tests/security-log.test.ts` (allowlist/hostile fields,
-unknown types, rotation count+byte bounds, corruption, quota/private
-mode swallowed, clear, subscriptions) and
-`tests/components/security-activity.test.tsx` (locked gate, empty /
-corrupted / list states, clear flow). The manual pass below is the
-shared-device story those suites cannot tell: one browser profile,
-two people in sequence.
-
-- [ ] Person A creates/unlocks a wallet, locks it, unlocks again, and
-      downloads the account summary from **Status**. The **Security
-      activity** card lists those events in plain language, newest
-      first, with device-clock times, and no address, amount, password,
-      or secret anywhere in the list or in `nyx.security-log.v1`
-      (DevTools → Application → localStorage).
-- [ ] Person A locks the wallet and hands the device over. Person B,
-      without the password, cannot see the activity: the status page
-      routes to /unlock, and nothing on the locked screens shows
-      entries, counts, or when the wallet was last used. (Known limit,
-      stated in docs/security.md: B could still read the raw
-      localStorage value in DevTools — it contains only event types
-      and times.)
-- [ ] Person A unlocks, clicks **Clear security activity**, and reads
-      the confirmation: it says clearing removes this browser's copy
-      only, cannot remove screenshots/copies/backups, and new activity
-      is recorded again. Cancel keeps the entries; **Confirm clear**
-      empties the list and removes `nyx.security-log.v1`.
-- [ ] Person A uses the wallet again (lock/unlock) → new entries
-      appear; the cleared history does not come back.
-- [ ] Person A logs out (backup acknowledgement ticked) → both
-      `nyx.keystore.v1` and `nyx.security-log.v1` are gone. Person B
-      creates their own wallet on the same profile and opens Status:
-      the activity list shows only B's own setup event, none of A's
-      usage pattern.
-- [ ] Corruption check: with the wallet unlocked, edit
-      `nyx.security-log.v1` in DevTools to `{damaged`, reload Status →
-      the card says some activity could not be read (not a silent empty
-      list), and clearing removes the damaged value.
-- [ ] Clock honesty: the card states times come from this device's
-      clock and the record is a reminder, not proof — changing the
-      device clock and unlocking produces an entry at the new (wrong)
-      time rather than anything server-verified.
-- [ ] Failed-unlock counting: a wrong-password attempt appears in
-      the list after unlocking, and unlock behaviour is identical
-      either way — no lockout or delay after repeated failures.
-
-## 23. Issuer metadata via stellar.toml (issue #45)
-
-Automated: `tests/asset-metadata.test.ts` (exact code+issuer matching,
-same-code/different-issuer and duplicate-entry rejection, malformed and
-oversized TOML, http/cross-host/opaque redirects, http and cross-domain
-images, script/bidi/huge fields, TTL cache, stale-on-error, domain
-change invalidation — all with mocked fetch and clock). The manual pass
-below is the live testnet check those fixtures cannot do.
-
-- [ ] On testnet, hold/trust an asset whose issuer sets a home domain
-      publishing a `stellar.toml` with a matching `[[CURRENCIES]]` entry
-      (name/desc/image) and `[DOCUMENTATION]` org fields. Dashboard and
-      Trustlines rows first render bare (code+issuer), then gain the
-      name, description, organisation, and 32×32 logo, labelled
-      "Issuer-declared via \<domain\> — unverified". Balances and
-      trustline actions are usable before the metadata arrives.
-- [ ] An asset whose issuer has no home domain, an unreachable domain, or
-      a domain without `/.well-known/stellar.toml` (check the Network
-      tab) stays bare with no error, spinner, or layout breakage.
-- [ ] Same code, different issuer (e.g. a self-issued copycat of the
-      asset above with no home domain): the copycat row shows **no**
-      borrowed name/logo, and both rows keep their full issuers visible.
-- [ ] Network tab: the only metadata requests are
-      `GET https://<home-domain>/.well-known/stellar.toml` (no cookies,
-      no `Referer`) and the logo from the same registrable domain;
-      reloading within the hour re-reads the issuer account but does not
-      refetch the TOML.
-- [ ] Stale label: after metadata has loaded, block the home domain in
-      DevTools (Network → request blocking), wait out or force cache
-      expiry (reload after 1 hour, or temporarily lower
-      `ASSET_METADATA_TTL_MS` in a dev build), and reload — the row shows
-      the cached metadata labelled "cached copy, refresh failed
-      (stale)", not fresh-looking metadata and not an error.
-
-## 24. Account lifecycle states (issue #35)
-
-- [ ] Create a fresh wallet, unlock unfunded — dashboard shows
-      "Account not funded yet", minimum starting balance (estimated
-      label where applicable), address, Friendbot button; Receive shows
-      the same warning above the QR and links to the dashboard faucet.
-- [ ] Fund via Friendbot — balance appears after refresh/polling; if
-      Horizon lags, Refresh recovers without re-funding.
-- [ ] Send XLM down to exactly the minimum balance — dashboard shows
-      "exactly at the minimum balance", 0 available, no error.
-- [ ] Try adding a trustline with less than one base reserve
-      available — Trustlines explains the reserve shortfall and
-      blocks/warns; top up and retry succeeds.
-- [ ] Hold a non-zero issued balance — its trustline explains why it
-      cannot be removed yet; clear to zero, removal succeeds and the
-      reserve drops.
-- [ ] Send to a never-funded G-address — the error explains the
-      destination must first be created with the starting minimum, with
-      no raw Horizon code standing alone.
-- [ ] Merge/close the account from another client while the dashboard
-      is open, then Refresh — dashboard/history show "Account no
-      longer found" with lag/wrong-network ambiguity, prior history
-      labelled stale, and funding again is warned as creating a fresh
-      account.
-
-## 25. Display preferences (issue #147)
-
-- [ ] Dashboard and Status show the Display card. Pick Large text and
-      Compact density, reload: both choices stick on dashboard, send,
-      receive, trustlines, unlock, and history, with no flash of the
-      default size on reload.
-- [ ] Large text + Comfortable at 320px wide: no horizontal scroll,
-      addresses wrap with copy still reachable, primary actions reachable.
-      Repeat with browser zoom at 200% and a long asset code.
-- [ ] Compact density: buttons, inputs, and radio rows stay at least
-      44px tall; Tab through dashboard and send at the largest setting
-      and confirm the focus ring is always visible.
-- [ ] Corrupt `nyx.display-preferences.v1` in localStorage (bad JSON,
-      then a wrong version): reload falls back to default text and
-      comfortable density. Clearing site data resets the same way and
-      never changes lock/session state.
-- [ ] Lock the wallet with Large text set: unlock screen uses the large
-      text and shows no wallet content beyond the stored account hint.

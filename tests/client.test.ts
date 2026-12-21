@@ -67,9 +67,10 @@ describe("withTimeout", () => {
       setTimeout(() => reject(error), 50);
     });
     const result = withTimeout(request, 50);
+    const rejection = result.catch((caught: unknown) => caught);
 
     await vi.advanceTimersByTimeAsync(50);
-    await expect(result).rejects.toBe(error);
+    expect(await rejection).toBe(error);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -96,9 +97,7 @@ describe("withTimeout", () => {
       50
     );
     const second = withTimeout(new Promise<never>(() => {}), 100);
-    const secondRejection = expect(second).rejects.toBeInstanceOf(
-      HorizonTimeoutError
-    );
+    const secondRejection = expect(second).rejects.toBeInstanceOf(HorizonTimeoutError);
 
     expect(vi.getTimerCount()).toBe(2);
     resolveFirst("first");

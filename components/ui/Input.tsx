@@ -1,7 +1,6 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 
 /** Labelled text input with the standard focus ring and inline error support. */
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string;
@@ -21,33 +20,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <label htmlFor={inputId} className="text-sm font-medium text-ink">
         {label}
       </label>
-      <input
-        id={inputId}
-        ref={ref}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : hint ? hintId : undefined}
-        className={`nyx-input min-w-0 rounded-xl border bg-white px-3 py-2 text-sm text-ink transition-colors placeholder:text-dim/60 ${
-          error ? "border-danger" : "border-blush-200"
-        } ${className}`}
-        {...rest}
-      />
-      {hint && !error && (
-        <p id={hintId} className="text-xs text-dim">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      )}
       <div className="relative flex items-center">
         <input
           id={inputId}
           ref={ref}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : hint ? hintId : undefined}
-          className={`w-full rounded-xl border bg-white px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-dim/60 focus:ring-2 focus:ring-blush-400 ${
+          className={`nyx-input min-w-0 w-full rounded-xl border bg-white px-3 py-2 text-sm text-ink transition-colors placeholder:text-dim/60 focus:ring-2 focus:ring-blush-400 ${
             endAdornment ? "pr-16" : ""
           } ${error ? "border-danger" : "border-blush-200"} ${className}`}
           {...rest}
@@ -58,8 +37,16 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           </div>
         )}
       </div>
-      {hint && !error && <p id={hintId} className="text-xs text-dim">{hint}</p>}
-      {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
+      {hint && !error && (
+        <p id={hintId} className="text-xs text-dim">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 });

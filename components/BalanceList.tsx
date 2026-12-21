@@ -142,6 +142,12 @@ export function BalanceList({
     walletStatus,
   } = useWallet();
   const [funding, setFunding] = useState<FundingState>("idle");
+  const [selectedAsset, setSelectedAsset] = useState<{
+    assetCode: string;
+    assetIssuer?: string;
+    total: string;
+    limit?: string;
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // Merged-while-viewing: Horizon 404 alone cannot distinguish a merge
   // from a never-funded account, so remember (this unlocked view only)

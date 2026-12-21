@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let walletStatus: "checking" | "none" | "locked" | "unlocked" = "checking";
@@ -36,6 +37,7 @@ import { useSensitiveField } from "../components/useSensitiveField";
 
 function renderHook(clear: () => void) {
   hookIndex = 0;
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- test helper invokes the hook under the mocked React runtime
   useSensitiveField(clear);
 }
 
@@ -69,11 +71,15 @@ describe("useSensitiveField", () => {
     expect(add).toHaveBeenCalledWith("pagehide", expect.any(Function));
 
     const visibilityHandler = [...(listeners.get("visibilitychange") ?? [])][0];
-    (document as Document & { visibilityState: DocumentVisibilityState }).visibilityState = "visible";
+    (
+      document as Document & { visibilityState: DocumentVisibilityState }
+    ).visibilityState = "visible";
     visibilityHandler();
     expect(clear).not.toHaveBeenCalled();
 
-    (document as Document & { visibilityState: DocumentVisibilityState }).visibilityState = "hidden";
+    (
+      document as Document & { visibilityState: DocumentVisibilityState }
+    ).visibilityState = "hidden";
     visibilityHandler();
     expect(clear).toHaveBeenCalledTimes(1);
     [...(listeners.get("pagehide") ?? [])][0]();
@@ -87,7 +93,10 @@ describe("useSensitiveField", () => {
 
   it("ignores initial checking-to-locked hydration but clears on a later lock transition", () => {
     const clear = vi.fn();
-    vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("document", {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
 
     renderHook(clear);

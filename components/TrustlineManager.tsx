@@ -159,6 +159,12 @@ export function TrustlineManager() {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   // Merged-while-viewing detection for this view (see lifecycle.ts).
   const [wasFunded, setWasFunded] = useState(false);
+  const [selectedAsset, setSelectedAsset] = useState<{
+    assetCode: string;
+    assetIssuer?: string;
+    total: string;
+    limit?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!notFunded && (account !== null || reserve !== null)) {
